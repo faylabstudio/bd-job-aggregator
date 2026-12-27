@@ -3,41 +3,126 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BD Job Aggregator - সরকারি ও বেসরকারি চাকরি</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <title>আমার ড্রিম জব পোর্টাল 💖</title>
+    <!-- Poppins & Noto Sans Bengali Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <header>
-        <div class="container header-content">
-            <div>
-                <h1>🇧🇩 BD Job Aggregator</h1>
-                <p>সর্বশেষ আপডেট: <span id="lastUpdated">লোড হচ্ছে...</span> (প্রতি ১০ ঘণ্টা পর পর অটো-আপডেট)</p>
+    <header class="hero">
+        <div class="container hero-content">
+            <div class="greeting">
+                <h1>✨ আমার ড্রিম জব পোর্টাল</h1>
+                <p>সর্বশেষ আপডেট: <span id="lastUpdated">লোড হচ্ছে...</span> • প্রতি ১০ ঘণ্টায় অটো-আপডেট</p>
             </div>
-            <button id="refreshBtn" class="btn-refresh">🔄 রিফ্রেশ করুন</button>
+            <div class="header-actions">
+                <button id="themeToggle" class="btn-icon" title="ডার্ক/লাইট মোড">🌙</button>
+                <button id="reminderDrawerBtn" class="btn-pill btn-soft">
+                    ⏰ রিমাইন্ডার <span id="reminderCount" class="pill-count">0</span>
+                </button>
+                <button id="refreshBtn" class="btn-pill btn-primary">🔄 রিফ্রেশ</button>
+            </div>
         </div>
     </header>
 
     <main class="container">
+        <!-- স্ট্যাটাস কার্ড ও চার্ট সেকশন -->
+        <section class="dashboard-grid">
+            <div class="stats-cards">
+                <div class="stat-card pink">
+                    <span class="stat-icon">💼</span>
+                    <div>
+                        <p class="stat-label">মোট জব</p>
+                        <h3 id="statTotal">0</h3>
+                    </div>
+                </div>
+                <div class="stat-card mint">
+                    <span class="stat-icon">🏛️</span>
+                    <div>
+                        <p class="stat-label">সরকারি</p>
+                        <h3 id="statGov">0</h3>
+                    </div>
+                </div>
+                <div class="stat-card lavender">
+                    <span class="stat-icon">🏢</span>
+                    <div>
+                        <p class="stat-label">বেসরকারি</p>
+                        <h3 id="statPrivate">0</h3>
+                    </div>
+                </div>
+                <div class="stat-card gold">
+                    <span class="stat-icon">⭐</span>
+                    <div>
+                        <p class="stat-label">স্টার মার্ক</p>
+                        <h3 id="statStarred">0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>📊 জব ও প্রগ্রেস চার্ট</h3>
+                <div class="chart-wrap">
+                    <canvas id="jobChart"></canvas>
+                </div>
+            </div>
+        </section>
+
         <!-- ক্যাটাগরি ট্যাব -->
         <div class="category-tabs">
-            <button class="tab-btn active" data-category="ALL">সব চাকরি</button>
-            <button class="tab-btn" data-category="GOV">🏛️ সরকারি (Government)</button>
-            <button class="tab-btn" data-category="PRIVATE">🏢 বেসরকারি (Private)</button>
+            <button class="tab-btn active" data-category="ALL">✨ সব চাকরি</button>
+            <button class="tab-btn" data-category="GOV">🏛️ সরকারি</button>
+            <button class="tab-btn" data-category="PRIVATE">🏢 বেসরকারি</button>
+            <button class="tab-btn" data-category="STARRED">⭐ স্টার করা</button>
         </div>
 
+        <!-- সার্চ ও ফিল্টার -->
         <div class="controls">
-            <input type="text" id="searchInput" placeholder="প্রতিষ্ঠান বা পদের নাম লিখে খুঁজুন...">
+            <input type="text" id="searchInput" placeholder="🔍 প্রতিষ্ঠান বা পদের নাম লিখে খুঁজুন...">
             <select id="typeFilter">
-                <option value="ALL">সব ধরণের লিংক (Web & PDF)</option>
-                <option value="WEB">ওয়েব পেজ</option>
-                <option value="PDF">ডাইরেক্ট PDF</option>
+                <option value="ALL">সব লিংক (Web & PDF)</option>
+                <option value="WEB">🌐 ওয়েব পেজ</option>
+                <option value="PDF">📄 ডাইরেক্ট PDF</option>
             </select>
         </div>
 
-        <div id="loading" class="loading">ডাটা কালেক্ট করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</div>
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>তোমার জন্য সেরা চাকরিগুলো খোঁজা হচ্ছে... 🌸</p>
+        </div>
+
         <div id="jobsContainer" class="jobs-grid"></div>
     </main>
 
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <!-- রিমাইন্ডার সাইড ড্রয়ার -->
+    <div id="reminderOverlay" class="overlay hidden"></div>
+    <aside id="reminderDrawer" class="drawer">
+        <div class="drawer-header">
+            <h2>⏰ আমার রিমাইন্ডার</h2>
+            <button id="closeDrawerBtn" class="btn-icon">✕</button>
+        </div>
+        <div id="reminderList" class="reminder-list"></div>
+    </aside>
+
+    <!-- রিমাইন্ডার যোগ করার মডাল -->
+    <div id="reminderModal" class="modal hidden">
+        <div class="modal-box">
+            <h3>⏰ রিমাইন্ডার সেট করো</h3>
+            <p id="modalJobTitle" class="modal-subtitle"></p>
+            <label for="reminderDate">তারিখ ও সময়</label>
+            <input type="datetime-local" id="reminderDate" required>
+            <label for="reminderNote">ছোট নোট (ঐচ্ছিক)</label>
+            <input type="text" id="reminderNote" placeholder="যেমন: শেষ তারিখের আগে এপ্লাই করতে হবে">
+            <div class="modal-actions">
+                <button id="cancelModalBtn" class="btn-pill btn-soft">বাতিল</button>
+                <button id="saveReminderBtn" class="btn-pill btn-primary">সেভ করো 💖</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- টোস্ট নোটিফিকেশন -->
+    <div id="toast" class="toast"></div>
+
+    <script src="./script.js"></script>
 </body>
-</html>
