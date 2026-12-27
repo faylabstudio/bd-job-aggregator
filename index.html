@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BD Job Aggregator - সরকারি ও বেসরকারি চাকরি</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="container header-content">
+            <div>
+                <h1>🇧🇩 BD Job Aggregator</h1>
+                <p>সর্বশেষ আপডেট: <span id="lastUpdated">লোড হচ্ছে...</span> (প্রতি ১০ ঘণ্টা পর পর অটো-আপডেট)</p>
+            </div>
+            <button id="refreshBtn" class="btn-refresh">🔄 রিফ্রেশ করুন</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- ক্যাটাগরি ট্যাব -->
+        <div class="category-tabs">
+            <button class="tab-btn active" data-category="ALL">সব চাকরি</button>
+            <button class="tab-btn" data-category="GOV">🏛️ সরকারি (Government)</button>
+            <button class="tab-btn" data-category="PRIVATE">🏢 বেসরকারি (Private)</button>
+        </div>
+
+        <div class="controls">
+            <input type="text" id="searchInput" placeholder="প্রতিষ্ঠান বা পদের নাম লিখে খুঁজুন...">
+            <select id="typeFilter">
+                <option value="ALL">সব ধরণের লিংক (Web & PDF)</option>
+                <option value="WEB">ওয়েব পেজ</option>
+                <option value="PDF">ডাইরেক্ট PDF</option>
+            </select>
+        </div>
+
+        <div id="loading" class="loading">ডাটা কালেক্ট করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</div>
+        <div id="jobsContainer" class="jobs-grid"></div>
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
