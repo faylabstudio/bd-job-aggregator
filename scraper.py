@@ -1,6 +1,6 @@
 import requests
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse, parse_qs
 import re
 
 HEADERS = {
@@ -50,49 +50,64 @@ JOB_KEYWORD_RE = re.compile(
 )
 
 
+GOV_JOB_RE = re.compile(r"/jobs/government/\d+", re.IGNORECASE)
+
+
 def scrape_teletalk_gov():
-    """alljobs.teletalk.com.bd/jobs/government থেকে সরকারি চাকরির কার্ড সংগ্রহ করে"""
     url = "https://alljobs.teletalk.com.bd/jobs/government"
     jobs = []
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
+        resp = requests.get(url, headers=HEADERS, timeout=20)
+        print(f"[Teletalk] status={resp.status_code}, len={len(resp.text)}")
         if resp.status_code != 200:
             return jobs
 
         soup = BeautifulSoup(resp.text, "html.parser")
-        view_links = soup.find_all("a", string=re.compile(r"View\s*job", re.IGNORECASE))
+        seen_ids = set()
 
-        for link in view_links:
-            href = link.get("href")
-            if not href:
+        for a in soup.find_all("a", href=True):
+            detail_link = urljoin(url, a["href"].strip())
+            parsed = urlparse(detail_link)
+            if not GOV_JOB_RE.search(parsed.path):
                 continue
-            detail_link = urljoin(url, href)
 
-            card = link.find_parent("div")
-            org_name = "Government Organization"
-            openings = ""
+            job_id = parse_qs(parsed.query).get("jobId", [None])[0]
+            dedup_key = job_id or detail_link
+            if dedup_key in seen_ids:
+                continue
+            seen_ids.add(dedup_key)
 
-            if card:
-                full_card = card.find_parent("div") or card
-                text_lines = [
-                    t.strip() for t in full_card.stripped_strings
-                    if t.strip() and "View job" not in t
+            card = a.find_parent("div")
+            container = (card.find_parent("div") if card else None) or card
+            lines = []
+            if container:
+                lines = [
+                    " ".join(t.split())
+                    for t in container.stripped_strings
+                    if "view job" not in t.lower()
                 ]
-                if text_lines:
-                    org_name = text_lines[0]
-                for line in text_lines:
-                    if "Openings" in line:
-                        openings = line
-                        break
+
+            org_name = lines[0] if lines else f"Government Org #{parsed.path.split('/')[-1]}"
+            openings = next((ln for ln in lines if "openings" in ln.lower()), "")
+            link_text = " ".join(a.get_text(" ", strip=True).split())
+            title = (
+                link_text
+                if link_text and "view job" not in link_text.lower()
+                else f"{org_name} - চলমান নিয়োগ বিজ্ঞপ্তি"
+            )
 
             jobs.append({
                 "company": org_name,
-                "title": f"{org_name} - চলমান নিয়োগ বিজ্ঞপ্তি",
+                "title": title,
                 "category": "GOV",
                 "type": "WEB",
                 "detail_link": detail_link,
                 "apply_link": detail_link,
-                "summary": f"{openings or 'বিস্তারিত পদসংখ্যা দেখতে ভিজিট করুন'}। Teletalk AllJobs অফিসিয়াল পোর্টাল।",
+                "summary": (
+                    f"{openings} (Job ID: {job_id})। Teletalk AllJobs অফিসিয়াল পোর্টাল।"
+                    if openings or job_id
+                    else "Teletalk AllJobs অফিসিয়াল সরকারি চাকরির পোর্টাল।"
+                ),
             })
     except Exception as e:
         print(f"Error scraping Teletalk: {e}")
