@@ -4,39 +4,80 @@ from urllib.parse import urljoin
 import re
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
 }
 
+# বাংলাদেশের টপ ৩০টি বেসরকারি প্রতিষ্ঠানের ক্যারিয়ার ও সার্কুলার লিংক
+PRIVATE_SOURCES = [
+    {"company": "Grameenphone", "url": "https://www.grameenphone.com/about/career", "mode": "html_list"},
+    {"company": "Robi Axiata", "url": "https://www.robi.com.bd/en/personal/about-robi/careers", "mode": "html_list"},
+    {"company": "Banglalink", "url": "https://careers.banglalink.net/", "mode": "html_list"},
+    {"company": "bKash", "url": "https://www.bkash.com/en/about/career", "mode": "html_list"},
+    {"company": "Nagad", "url": "https://nagad.com.bd/career/", "mode": "html_list"},
+    {"company": "Pathao", "url": "https://pathao.com/careers/", "mode": "html_list"},
+    {"company": "BRAC Bank", "url": "https://www.bracbank.com/en/career", "mode": "hybrid_pdf"},
+    {"company": "Dutch-Bangla Bank (DBBL)", "url": "https://www.dutchbanglabank.com/career/career.html", "mode": "direct_pdf"},
+    {"company": "The City Bank", "url": "https://www.thecitybank.com/career", "mode": "hybrid_pdf"},
+    {"company": "Eastern Bank (EBL)", "url": "https://www.ebl.com.bd/career", "mode": "hybrid_pdf"},
+    {"company": "Islami Bank Bangladesh", "url": "https://www.islamibankbd.com/career.php", "mode": "direct_pdf"},
+    {"company": "Prime Bank", "url": "https://www.primebank.com.bd/career", "mode": "hybrid_pdf"},
+    {"company": "Pubali Bank", "url": "https://www.pubalibankbd.com/career.php", "mode": "direct_pdf"},
+    {"company": "Mutual Trust Bank (MTB)", "url": "https://www.mutualtrustbank.com/career/", "mode": "hybrid_pdf"},
+    {"company": "Bank Asia", "url": "https://www.bankasia-bd.com/about/career", "mode": "direct_pdf"},
+    {"company": "BRAC (NGO)", "url": "https://careers.brac.net/", "mode": "html_list"},
+    {"company": "ASA Bangladesh", "url": "https://www.asa.org.bd/career", "mode": "direct_pdf"},
+    {"company": "Save the Children BD", "url": "https://bangladesh.savethechildren.net/careers", "mode": "html_list"},
+    {"company": "Square Pharmaceuticals", "url": "https://www.squarepharma.com.bd/career.php", "mode": "html_list"},
+    {"company": "Beximco Pharmaceuticals", "url": "https://www.beximcopharma.com/careers", "mode": "html_list"},
+    {"company": "Incepta Pharmaceuticals", "url": "https://www.inceptapharma.com/career.php", "mode": "html_list"},
+    {"company": "Walton Hi-Tech Industries", "url": "https://waltonbd.com/career", "mode": "html_list"},
+    {"company": "PRAN-RFL Group", "url": "https://www.pranrflgroup.com/career", "mode": "html_list"},
+    {"company": "Bashundhara Group", "url": "https://www.bashundharagroup.com/career", "mode": "html_list"},
+    {"company": "Akij Group", "url": "https://www.akij.net/career", "mode": "html_list"},
+    {"company": "Unilever Bangladesh", "url": "https://careers.unilever.com/bangladesh", "mode": "html_list"},
+    {"company": "BAT Bangladesh", "url": "https://careers.bat.com/", "mode": "html_list"},
+    {"company": "Apex Footwear", "url": "https://www.apexfootwearltd.com/career", "mode": "html_list"},
+    {"company": "Brain Station 23", "url": "https://brainstation-23.com/career/", "mode": "html_list"},
+    {"company": "TigerIT Bangladesh", "url": "https://www.tigerit.com/career", "mode": "html_list"},
+]
+
+JOB_KEYWORD_RE = re.compile(
+    r"(job|career|vacancy|recruit|circular|officer|engineer|manager|intern|apply|নিয়োগ|সার্কুলার)",
+    re.IGNORECASE,
+)
+
+
 def scrape_teletalk_gov():
-    """alljobs.teletalk.com.bd/jobs/government থেকে সব সরকারি চাকরির কার্ড সংগ্রহ করে"""
+    """alljobs.teletalk.com.bd/jobs/government থেকে সরকারি চাকরির কার্ড সংগ্রহ করে"""
     url = "https://alljobs.teletalk.com.bd/jobs/government"
     jobs = []
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         if resp.status_code != 200:
-            print(f"Teletalk status code: {resp.status_code}")
             return jobs
 
         soup = BeautifulSoup(resp.text, "html.parser")
-        
-        # প্রতিটি প্রতিষ্ঠানের কার্ড থেকে লিংক ও নাম খোঁজা (View job বাটনের লিংক ধরে)
         view_links = soup.find_all("a", string=re.compile(r"View\s*job", re.IGNORECASE))
-        
+
         for link in view_links:
             href = link.get("href")
             if not href:
                 continue
             detail_link = urljoin(url, href)
-            
-            # কার্ডের ভেতর থেকে প্রতিষ্ঠানের নাম ও Openings বের করা
+
             card = link.find_parent("div")
             org_name = "Government Organization"
             openings = ""
-            
+
             if card:
-                # উপরের প্যারেন্ট ডিভে পুরো কার্ডটি থাকে
                 full_card = card.find_parent("div") or card
-                text_lines = [t.strip() for t in full_card.stripped_strings if t.strip() and "View job" not in t]
+                text_lines = [
+                    t.strip() for t in full_card.stripped_strings
+                    if t.strip() and "View job" not in t
+                ]
                 if text_lines:
                     org_name = text_lines[0]
                 for line in text_lines:
@@ -47,105 +88,123 @@ def scrape_teletalk_gov():
             jobs.append({
                 "company": org_name,
                 "title": f"{org_name} - চলমান নিয়োগ বিজ্ঞপ্তি",
-                "category": "GOV",           # সরকারি ক্যাটাগরি
+                "category": "GOV",
                 "type": "WEB",
                 "detail_link": detail_link,
                 "apply_link": detail_link,
-                "summary": f"{openings if openings else 'বিস্তারিত পদসংখ্যা দেখতে ভিজিট করুন'}। Teletalk AllJobs অফিসিয়াল পোর্টাল।"
+                "summary": f"{openings or 'বিস্তারিত পদসংখ্যা দেখতে ভিজিট করুন'}। Teletalk AllJobs অফিসিয়াল পোর্টাল।",
             })
     except Exception as e:
         print(f"Error scraping Teletalk: {e}")
 
     return jobs
 
-# অন্যান্য বেসরকারি কোম্পানি বা PDF সোর্স এখানে যুক্ত করবেন
-PRIVATE_SOURCES = [
-    {
-        "company": "Example Corp BD",
-        "category": "PRIVATE",
-        "type": "html_list",
-        "url": "https://example.com/careers",
-        "item_selector": ".job-item",
-        "title_selector": "h2 a",
-        "link_selector": "h2 a",
-        "apply_selector": ".apply-btn"
-    },
-    {
-        "company": "Example Bank BD",
-        "category": "PRIVATE",
-        "type": "direct_pdf",
-        "url": "https://examplebank.com/career-notices",
-        "item_selector": "table tr",
-        "title_selector": "a",
-        "link_selector": "a"
-    }
-]
 
 def scrape_private_jobs():
+    """৩০টি বেসরকারি পোর্টাল থেকে সরাসরি PDF অথবা HTML জব/বিস্তারিত লিংক সংগ্রহ করে"""
     jobs = []
+    seen_urls = set()
+
     for source in PRIVATE_SOURCES:
+        base_url = source["url"]
+        company = source["company"]
+        mode = source["mode"]
+        extracted_count = 0
+
         try:
-            resp = requests.get(source["url"], headers=HEADERS, timeout=12)
-            if resp.status_code != 200:
-                continue
-            soup = BeautifulSoup(resp.text, "html.parser")
-            items = soup.select(source["item_selector"])
-            
-            for item in items[:15]:
-                title_el = item.select_one(source["title_selector"])
-                link_el = item.select_one(source["link_selector"])
-                if not title_el or not link_el or not link_el.has_attr("href"):
-                    continue
-                
-                title = title_el.get_text(strip=True)
-                raw_link = link_el["href"]
-                full_link = urljoin(source["url"], raw_link)
-                is_pdf = source["type"] == "direct_pdf" or ".pdf" in raw_link.lower()
-                
-                jobs.append({
-                    "company": source["company"],
-                    "title": title,
-                    "category": source["category"],
-                    "type": "PDF" if is_pdf else "WEB",
-                    "detail_link": full_link,
-                    "apply_link": full_link,
-                    "summary": "সরাসরি অফিসিয়াল পিডিএফ সার্কুলার।" if is_pdf else "বিস্তারিত জানতে মূল লিংকে যান।"
-                })
+            resp = requests.get(base_url, headers=HEADERS, timeout=12)
+            if resp.status_code == 200:
+                soup = BeautifulSoup(resp.text, "html.parser")
+
+                # ১. ডাইরেক্ট PDF লিংক খোঁজা
+                for a in soup.find_all("a", href=True):
+                    raw_href = a["href"].strip()
+                    full_url = urljoin(base_url, raw_href)
+                    text = " ".join(a.get_text(" ", strip=True).split())
+
+                    if ".pdf" in full_url.lower() and full_url not in seen_urls:
+                        seen_urls.add(full_url)
+                        jobs.append({
+                            "company": company,
+                            "title": (text[:110] if text else f"{company} - নিয়োগ বিজ্ঞপ্তি (PDF)"),
+                            "category": "PRIVATE",
+                            "type": "PDF",
+                            "detail_link": full_url,
+                            "apply_link": full_url,
+                            "summary": f"{company}-এর সরাসরি অফিসিয়াল PDF সার্কুলার।",
+                        })
+                        extracted_count += 1
+                        if extracted_count >= 3:
+                            break
+
+                # ২. System 1: জব লিস্ট থেকে বিস্তারিত লিংক খোঁজা
+                if mode != "direct_pdf" and extracted_count < 3:
+                    for a in soup.find_all("a", href=True):
+                        raw_href = a["href"].strip()
+                        if raw_href.startswith("#") or raw_href.startswith("mailto:") or raw_href.startswith("javascript:"):
+                            continue
+                        full_url = urljoin(base_url, raw_href)
+                        text = " ".join(a.get_text(" ", strip=True).split())
+
+                        if full_url == base_url or full_url in seen_urls:
+                            continue
+                        if len(text) < 6 or not JOB_KEYWORD_RE.search(f"{text} {full_url}"):
+                            continue
+
+                        seen_urls.add(full_url)
+                        is_pdf = ".pdf" in full_url.lower()
+                        jobs.append({
+                            "company": company,
+                            "title": text[:110],
+                            "category": "PRIVATE",
+                            "type": "PDF" if is_pdf else "WEB",
+                            "detail_link": full_url,
+                            "apply_link": base_url,
+                            "summary": "সরাসরি PDF সার্কুলার।" if is_pdf else "বিস্তারিত লিংক খোলা হয়েছে; আবেদন মূল পোর্টালে।",
+                        })
+                        extracted_count += 1
+                        if extracted_count >= 3:
+                            break
         except Exception as e:
-            print(f"Error scraping {source['company']}: {e}")
+            print(f"Error scraping {company}: {e}")
+
+        # ৩. Fallback: লাইভ স্ক্র্যাপে কিছু না মিললেও পোর্টাল কার্ড রাখবে (যাতে ৩০টি কোম্পানির লিংক সবসময় থাকে)
+        if extracted_count == 0 and base_url not in seen_urls:
+            seen_urls.add(base_url)
+            is_pdf_portal = mode == "direct_pdf"
+            jobs.append({
+                "company": company,
+                "title": f"{company} - ক্যারিয়ার ও সার্কুলার পোর্টাল",
+                "category": "PRIVATE",
+                "type": "PDF" if is_pdf_portal else "WEB",
+                "detail_link": base_url,
+                "apply_link": base_url,
+                "summary": (
+                    "PDF নোটিস সেকশন/পোর্টাল (প্রয়োজনে সরাসরি ভিজিট করুন)।"
+                    if is_pdf_portal
+                    else "অফিসিয়াল ক্যারিয়ার পেজ থেকে বিস্তারিত ও এপ্লাই লিংক দেখুন।"
+                ),
+            })
+
     return jobs
+
 
 def scrape_all_jobs():
     all_jobs = []
-    
-    # ১. সরকারি চাকরি (Teletalk)
+
     gov_jobs = scrape_teletalk_gov()
-    all_jobs.extend(gov_jobs)
-    
-    # ২. বেসরকারি চাকরি
-    private_jobs = scrape_private_jobs()
-    all_jobs.extend(private_jobs)
-    
-    # যদি কোনো কারণে লাইভ সাইট ব্লক করে বা ডেমো দেখতে চান
-    if not gov_jobs:
+    if gov_jobs:
+        all_jobs.extend(gov_jobs)
+    else:
         all_jobs.append({
-            "company": "Anti-Corruption Commission (ACC)",
-            "title": "ACC - চলমান নিয়োগ বিজ্ঞপ্তি (Demo)",
+            "company": "Teletalk AllJobs (Gov)",
+            "title": "সকল সরকারি চাকরির চলমান সার্কুলার",
             "category": "GOV",
             "type": "WEB",
             "detail_link": "https://alljobs.teletalk.com.bd/jobs/government",
             "apply_link": "https://alljobs.teletalk.com.bd/jobs/government",
-            "summary": "Openings: 8। Teletalk AllJobs অফিসিয়াল পোর্টাল।"
+            "summary": "Teletalk AllJobs অফিসিয়াল সরকারি চাকরির পোর্টাল।",
         })
-    if not private_jobs:
-        all_jobs.append({
-            "company": "Grameenphone (Demo)",
-            "title": "Software Engineer - Backend",
-            "category": "PRIVATE",
-            "type": "WEB",
-            "detail_link": "https://www.grameenphone.com/about/career",
-            "apply_link": "https://www.grameenphone.com/about/career",
-            "summary": "বেসরকারি প্রতিষ্ঠানের ক্যারিয়ার পেজ থেকে সংগৃহীত।"
-        })
-        
+
+    all_jobs.extend(scrape_private_jobs())
     return all_jobs
